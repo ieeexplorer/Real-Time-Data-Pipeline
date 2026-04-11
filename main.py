@@ -16,7 +16,13 @@ from typing import Any
 import requests
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pythonjsonlogger import json
+
+try:
+    # Newer python-json-logger exposes JsonFormatter under pythonjsonlogger.json
+    from pythonjsonlogger import json as json_log_formatter
+except ImportError:  # pragma: no cover
+    # Older versions expose JsonFormatter under pythonjsonlogger.jsonlogger
+    from pythonjsonlogger import jsonlogger as json_log_formatter
 
 from metrics import ingestion_duration, ingestion_total, last_success, start_metrics_server
 
@@ -173,7 +179,7 @@ def setup_logger(log_path: Path, level: str) -> logging.Logger:
     if logger.handlers:
         return logger
 
-    formatter = json.JsonFormatter(
+    formatter = json_log_formatter.JsonFormatter(
         fmt="%(asctime)s %(levelname)s %(name)s %(message)s",
         rename_fields={"levelname": "severity"},
     )
