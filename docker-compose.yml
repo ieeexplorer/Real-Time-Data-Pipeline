@@ -1,0 +1,15 @@
+services:
+  pipeline:
+    build: .
+    environment:
+      CITY_NAME: London
+      POLL_INTERVAL_SECONDS: "300"
+      DB_PATH: /app/data/weather_pipeline.db
+      LOG_PATH: /app/data/pipeline.log
+      ENV: production
+      METRICS_PORT: "8000"
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
