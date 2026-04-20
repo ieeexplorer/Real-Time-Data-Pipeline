@@ -1,143 +1,137 @@
-# Real-Time Data Pipeline
+# Real-Time Weather Data Pipeline
 
-A lightweight Python ETL pipeline that ingests live weather JSON from Open-Meteo every few minutes, validates key fields, logs issues, and stores cleaned records in SQLite.
+Production-minded Python ETL project that ingests weather data from Open-Meteo, validates and stores records in SQLite, exposes Prometheus metrics, and provides a Streamlit dashboard for quick operational visibility.
 
-## What This Version Improves
+## Highlights
 
-- Cached geocoding to avoid repeated coordinate lookups
-- Retry logic with exponential backoff for transient API failures
-- Configurable runtime values via CLI flags or environment variables
-- Pydantic schema validation and environment-aware settings
-- Idempotent UPSERT writes and dead-letter queue for failed payloads
-- Better operational reliability with JSON structured logging and graceful shutdown
-- Simple quality checks for nulls and duplicate rows with run metrics in logs
-- Parallel ingestion mode for multiple cities
-- Prometheus metrics endpoint for monitoring
-- Incremental backfill with `--backfill-days`
-- Unit tests for key pipeline components
-- CI workflow with test + Docker build checks
-- Dockerized execution and optional Streamlit dashboard
+- Robust API ingestion with retry/backoff
+- Pydantic schema validation for incoming records
+- Idempotent SQLite writes via UPSERT
+- Dead-letter queue for failed payloads
+- Prometheus metrics for success/failure and latency
+- Optional multi-city parallel ingestion
+- Optional historical backfill mode
+- Unit tests and CI checks
+- Docker and Docker Compose support
 
-## Project Structure
+## Architecture
+
+1. Resolve city coordinates through Open-Meteo geocoding.
+2. Pull current weather (or historical hourly data for backfill).
+3. Validate and normalize payload into a typed record.
+4. Upsert into SQLite and emit metrics/logs.
+5. Surface data through quality report and Streamlit dashboard.
+
+## Repository Layout
 
 ```text
-real_time_data_pipeline/
-├── main.py
-├── metrics.py
-├── quality_report.py
-├── dashboard.py
+.
+├── main.py                  # ETL pipeline entrypoint
+├── metrics.py               # Prometheus metrics definitions
+├── quality_report.py        # Data quality summary utility
+├── dashboard.py             # Streamlit dashboard
+├── tests/
+│   └── test_pipeline.py     # Unit tests
 ├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-├── tests/
-│   └── test_pipeline.py
-└── README.md
+├── pyproject.toml           # Tooling and project metadata
+├── .env.example             # Example environment config
+└── .github/workflows/ci.yml
 ```
 
-## Install
+## Quick Start
+
+### 1. Install dependencies
 
 ```bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-## Run
-
-Run continuously (default: every 300 seconds):
+### 2. Configure environment (optional)
 
 ```bash
-python main.py --city London --interval 300
+cp .env.example .env
 ```
 
-Run one ETL cycle for quick testing:
+### 3. Run one ingestion cycle
 
 ```bash
 python main.py --city London --once
 ```
 
-Both `--poll-seconds` and `--run-once` are still supported as aliases.
-
-Run multiple cities sequentially:
+### 4. Run continuously
 
 ```bash
-python main.py --cities London Paris Tokyo --once
+python main.py --cities London Paris --parallel --interval 300
 ```
 
-Run multiple cities in parallel:
+## Configuration
+
+CLI flags override environment values. Supported environment variables:
+
+- CITY_NAME (default: London)
+- POLL_INTERVAL_SECONDS (default: 300)
+- REQUEST_TIMEOUT_SECONDS (default: 30)
+- DB_PATH (default: weather_pipeline.db)
+- LOG_PATH (default: pipeline.log)
+- ENV (development or production)
+- LOG_LEVEL (optional override)
+- METRICS_PORT (default: 8000)
+- SLACK_WEBHOOK_URL (optional)
+
+Useful CLI options:
+
+- --city and --cities
+- --parallel
+- --interval / --poll-seconds
+- --timeout-seconds
+- --backfill-days
+- --once / --run-once
+
+## Run Supporting Tools
+
+### Tests
 
 ```bash
-python main.py --cities London Paris Tokyo --parallel --once
-python main.py --cities London Paris Tokyo --parallel
+pytest -q
 ```
 
-Run with backfill for the previous 7 days before entering live mode:
-
-```bash
-python main.py --cities London Paris --parallel --backfill-days 7
-```
-
-## Optional Environment Variables
-
-- `CITY_NAME` (default: `London`)
-- `POLL_INTERVAL_SECONDS` (default: `300`)
-- `REQUEST_TIMEOUT_SECONDS` (default: `30`)
-- `DB_PATH` (default: `weather_pipeline.db`)
-- `LOG_PATH` (default: `pipeline.log`)
-- `ENV` (`development` or `production`)
-- `LOG_LEVEL` (optional override)
-- `METRICS_PORT` (default: `8000`)
-- `SLACK_WEBHOOK_URL` (optional alerting)
-
-If `python-dotenv` is installed and a `.env` file exists, environment values are loaded automatically. The pipeline also works without `python-dotenv`.
-
-## Metrics
-
-Prometheus endpoint:
-
-```text
-http://localhost:8000/metrics
-```
-
-## Run Tests
-
-```bash
-pytest tests/
-```
-
-## Dashboard
-
-```bash
-streamlit run dashboard.py
-```
-
-## Data Quality Report
+### Data quality report
 
 ```bash
 python quality_report.py --db-path weather_pipeline.db
 ```
 
+### Dashboard
+
+```bash
+streamlit run dashboard.py
+```
+
+### Metrics endpoint
+
+After the pipeline starts, Prometheus metrics are available at:
+
+```text
+http://localhost:8000/metrics
+```
+
 ## Docker
+
+Run pipeline + dashboard with Compose:
 
 ```bash
 docker compose up -d --build
 ```
 
-## Output
+## Portfolio Notes
 
-- `weather_pipeline.db`: SQLite database with ingested records
-- `pipeline.log`: pipeline logs (file + console)
+This project demonstrates practical data engineering fundamentals:
 
-## Example SQL Query
-
-```sql
-SELECT city, observation_time, temperature_c, humidity_pct
-FROM weather_data
-ORDER BY id DESC
-LIMIT 10;
-```
-
-## CV Bullet
-
-Built a Python ETL pipeline that ingests weather JSON from a public REST API every 5 minutes, validates schema, logs failures, handles duplicates/nulls, and stores cleaned timestamped records in SQLite.
+- resilient ingestion from external APIs
+- data validation and quality controls
+- operational observability (logs + metrics)
+- reproducible local/dev workflows
+- automated testing and CI

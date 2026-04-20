@@ -1,3 +1,5 @@
+"""Generate a simple data quality summary over the latest pipeline records."""
+
 from __future__ import annotations
 
 import argparse
@@ -9,6 +11,7 @@ import pandas as pd
 
 
 def build_report(db_path: Path) -> dict:
+    """Return null, duplicate, and outlier metrics for the previous 24 hours."""
     with sqlite3.connect(str(db_path)) as conn:
         table_exists = conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='weather_data'"
@@ -50,6 +53,7 @@ def build_report(db_path: Path) -> dict:
 
 
 def main() -> int:
+    """CLI entrypoint for quality report generation."""
     parser = argparse.ArgumentParser(description="Generate daily quality report")
     parser.add_argument("--db-path", default="weather_pipeline.db", help="SQLite DB path")
     args = parser.parse_args()

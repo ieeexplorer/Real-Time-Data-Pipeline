@@ -1,3 +1,9 @@
+"""Real-time weather ETL pipeline.
+
+This module ingests weather data from Open-Meteo, validates and stores records,
+and exposes Prometheus metrics for operational monitoring.
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -87,6 +93,7 @@ class Config:
 
 
 def parse_args() -> argparse.Namespace:
+    """Parse command-line arguments and merge defaults from environment settings."""
     settings = Settings()
     parser = argparse.ArgumentParser(description="Real-time weather ETL pipeline")
     parser.add_argument("--city", default=settings.city_name, help="City name to ingest")
@@ -131,6 +138,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def build_config(args: argparse.Namespace, base_dir: Path) -> Config:
+    """Build a validated runtime configuration object from CLI args and env defaults."""
     settings = Settings()
     db_path = Path(args.db_path)
     if not db_path.is_absolute():
@@ -173,6 +181,7 @@ def build_config(args: argparse.Namespace, base_dir: Path) -> Config:
 
 
 def setup_logger(log_path: Path, level: str) -> logging.Logger:
+    """Configure structured JSON logging to both file and stdout."""
     logger = logging.getLogger("real_time_pipeline")
     logger.setLevel(getattr(logging, level.upper(), logging.INFO))
 
@@ -209,6 +218,7 @@ def request_with_retry(
     delay_seconds: float = 1.0,
     backoff_factor: float = 2.0,
 ) -> requests.Response:
+    """Execute a GET request with exponential-backoff retries for transient failures."""
     delay = delay_seconds
     for attempt in range(1, max_retries + 1):
         try:
@@ -230,6 +240,7 @@ def connect_db(db_path: Path) -> sqlite3.Connection:
 
 
 def init_db(connection: sqlite3.Connection) -> None:
+    """Create pipeline tables and indexes if they do not exist."""
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS weather_data (
@@ -529,6 +540,7 @@ def run_pipeline_once(
     session: requests.Session,
     observation_date: date | None = None,
 ) -> None:
+    """Run one end-to-end ETL cycle for one city and optional historical date."""
     logger.info("Starting ETL cycle", extra={"city": city, "observation_date": str(observation_date)})
 
     raw_payload: dict[str, Any] | None = None
@@ -586,6 +598,7 @@ def run_pipeline_for_city(city: str, config: Config, logger: logging.Logger) -> 
 
 
 def run_backfill(config: Config, logger: logging.Logger) -> None:
+    """Ingest historical observations for configured cities before live polling."""
     if config.backfill_days == 0:
         return
 
@@ -611,6 +624,7 @@ def run_cycle(config: Config, logger: logging.Logger) -> None:
 
 
 def run_loop(config: Config, logger: logging.Logger, run_once: bool) -> None:
+    """Run the polling loop until interrupted, or once when run_once is enabled."""
     stop_flag = {"stop": False}
 
     def _handle_signal(signum: int, _frame: Any) -> None:
@@ -646,6 +660,7 @@ def run_loop(config: Config, logger: logging.Logger, run_once: bool) -> None:
 
 
 def main() -> int:
+    """CLI entrypoint for the ETL pipeline process."""
     base_dir = Path(__file__).resolve().parent
     try:
         args = parse_args()

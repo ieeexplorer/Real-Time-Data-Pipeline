@@ -5,3 +5,6 @@ __pycache__/
 .venv/
 *.db
 *.log
+data/*.db
+data/*.log
+!data/.gitkeep

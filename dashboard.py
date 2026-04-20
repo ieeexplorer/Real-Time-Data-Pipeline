@@ -1,3 +1,5 @@
+"""Streamlit dashboard for browsing recently ingested weather observations."""
+
 from __future__ import annotations
 
 import sqlite3
@@ -14,6 +16,10 @@ st.title("Real-Time Weather Data")
 
 @st.cache_data(ttl=60)
 def load_data() -> pd.DataFrame:
+    """Load the latest rows for dashboard display.
+
+    Returns an empty DataFrame if the pipeline table is not available yet.
+    """
     conn = sqlite3.connect(str(DB_PATH))
     try:
         return pd.read_sql_query(
@@ -31,6 +37,8 @@ def load_data() -> pd.DataFrame:
             """,
             conn,
         )
+    except Exception:
+        return pd.DataFrame()
     finally:
         conn.close()
 

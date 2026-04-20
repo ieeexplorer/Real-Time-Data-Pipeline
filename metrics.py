@@ -1,3 +1,5 @@
+"""Prometheus metric definitions for ingestion monitoring."""
+
 from __future__ import annotations
 
 from prometheus_client import Counter, Gauge, Histogram, start_http_server
@@ -22,6 +24,7 @@ _metrics_started = False
 
 
 def start_metrics_server(port: int) -> None:
+    """Start the Prometheus HTTP endpoint exactly once per process."""
     global _metrics_started
     if _metrics_started:
         return
